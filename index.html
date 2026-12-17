@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>보건실 미스터리 · 축제의 마지막 종</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff4ef;color:#1b373b;font:16px/1.55 system-ui,'Malgun Gothic',sans-serif;word-break:keep-all}
+main{max-width:1160px;margin:auto;padding:24px}header,.row{display:flex;align-items:center;gap:10px;justify-content:space-between}
+h1,h2,p{margin:0}h1{font-size:clamp(21px,3vw,32px);letter-spacing:-1px}h2{font-size:19px}small,.muted{color:#516a6c;font-size:14px}header{margin-bottom:18px}
+.logo{background:#135c55;color:white;border-radius:13px;width:46px;height:46px;text-align:center;font:bold 35px/46px monospace}
+button{font:inherit;color:inherit;background:#fff;border:1px solid #c9d7d3;cursor:pointer;padding:9px 14px;border-radius:10px;font-weight:650;touch-action:manipulation}
+button:hover:not(:disabled){background:#e3f5ec;border-color:#328976;color:#164941}button:disabled{opacity:.5;cursor:default}button:focus-visible{outline:3px solid #f2a14c}
+.primary{background:#116658;color:white;border-color:#116658}.layout{display:grid;grid-template-columns:215px 1fr;gap:16px}aside,.board,dialog{background:white;border:1px solid #cedbd5;border-radius:18px;padding:16px;box-shadow:0 6px 20px #143d3210}
+#list{display:grid;gap:5px}#list button{display:flex;align-items:center;gap:8px;font-size:15px;padding:7px;text-align:left;border-color:transparent;background:#f4f7f5}
+#list button:hover,#list button.current{border-color:#188370;background:#e6f6ee}#list span{margin-left:auto;font-size:13px;font-weight:500}
+#list i{width:23px;height:23px;line-height:23px;text-align:center;font:700 14px/23px monospace;background:#dce7e4;border-radius:7px}
+#list .seen i{background:#136556;color:white}progress{width:100%;height:9px;accent-color:#16836c;margin:12px 0 14px}
+.board{min-width:0;padding:12px;display:flex;flex-direction:column;gap:10px}.scene{overflow:hidden;background:#244346;border-radius:12px}
+canvas{width:100%;display:block;image-rendering:pixelated;touch-action:manipulation;cursor:pointer}
+#hint{background:#17393e;color:#fff;padding:11px;text-align:center;font-size:15px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{flex:auto}kbd{font:bold 13px monospace;padding:3px 6px;border:1px solid #a8c2ba;border-radius:5px;margin-right:4px}
+.notice{background:#fff5d9;border:1px solid #eedcad;border-radius:12px;padding:12px 16px;margin-top:15px}
+footer{text-align:center;padding:15px 0;font-size:13px;color:#536561}
+dialog{width:min(570px,95vw);max-height:90dvh;color:inherit;padding:22px}dialog::backdrop{background:#102b32ac}
+dialog p{margin:12px 0}dialog button+button{margin-left:5px}.stack button+button{margin:0}.pick button+button{margin:0}.stack{display:grid;gap:8px;margin:14px 0}.stack button{text-align:left;font-size:15px}
+blockquote{margin:14px 0;padding:16px;border-radius:4px 14px 14px;background:#e9f5f1;border-left:4px solid #178573}
+.answer{font-weight:600;color:#126650}details{border-bottom:1px solid #dae2dd;padding:10px 2px}summary{cursor:pointer;font-weight:bold}details p{font-size:15px}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:14px 0}.pick button{padding:9px 4px;font-size:15px}.chosen{background:#d4f4df;border:2px solid #116658}
+#close{padding:5px 12px}.wide{width:100%}.dark{background:#203e42;color:white}
+@media(max-width:780px){main{padding:10px}.layout{grid-template-columns:1fr;gap:10px}.board{grid-row:1;padding:7px}#list{grid-template-columns:1fr 1fr}header{margin:5px 0 12px}.logo{display:none}aside{padding:12px}button{font-size:14px;padding:9px}kbd{display:none}#hint{font-size:13px}dialog{padding:15px}.notice{font-size:14px}#list button{gap:4px;font-size:14px}#list span{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="row"><div class="logo">+</div><div><h1>보건실 미스터리</h1><small>축제의 마지막 종 · 조퇴 승인서 두 장의 주인을 찾아라</small></div></div><button id="help">게임 방법</button></header>
+<div class="layout">
+<aside><div class="row"><b>방문 학생</b><b id="count"></b></div>
+<progress max="10" value="0" id="progress" aria-label="대화한 학생 수"></progress>
+<div id="list"></div></aside>
+<div class="board">
+<div class="scene"><canvas width="480" height="266" id="map" aria-label="보건실 지도. 학생을 누르거나 왼쪽 명단을 이용하세요."></canvas>
+<div id="hint" role="status"></div></div>
+<div class="actions"><button id="talk" class="primary"><kbd>E</kbd>대화</button><button id="notes"><kbd>Q</kbd>추리 기록장</button><button id="final" class="dark" disabled>최종 선택</button></div>
+<div class="muted" style="text-align:center">W A S D / 방향키로 이동 · 학생을 누르면 자동 이동 · ESC로 닫기</div>
+</div></div>
+<div class="notice" id="memo"></div>
+<footer>가상 인물과 기록을 활용한 추리 게임입니다. 실제 학생의 건강이나 조퇴 여부를 판단하는 용도로 쓰지 마세요.</footer>
+</main>
+<dialog id="box" aria-labelledby="title"><div class="row"><h2 id="title"></h2><button id="close">닫기</button></div><div id="body"></div></dialog>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const box=$("box"), body=$("body"), canvas=$("map"), ctx=canvas.getContext("2d");
+// 이름, 증상, 첫 진술, 맞춤 질문과 답, 과거 방문 기록, 지난번과 비교한 답
+const cases=[
+["서윤","두통","아침에 등교할 땐 괜찮았는데 교실에서 축제 안내문을 읽을 때부터 머리가 지끈거렸어요. 글을 몇 번씩 다시 읽다가 친구한테 진행을 부탁했어요.","지금 제일 불편한 건 뭐야?","눈썹 위쪽이 욱신거려요. 방송 소리가 들릴 때는 조용한 곳에 있고 싶었어요.","지난달 두통으로 방문. 조용한 곳에서 휴식 후 복귀.","지난번에는 잠깐 쉬니 나아졌는데 오늘은 조용한 곳에 있어도 계속 불편했어요."],
+["지호","복통","아침밥을 먹고 나서는 괜찮았어요. 등교해서 의자에 앉아 있는데 배가 간간이 아프더니 지금은 허리를 펴고 앉기가 불편해요.","오늘 하던 일을 멈춘 건 언제야?","친구랑 가격표를 만들다가 가위를 내려놓고 한참 앉아 있었어요. 친구가 선생님을 불러 줬어요.","지난주 점심 뒤 복부 불편감으로 방문.","그날은 밥을 먹은 직후였고 오늘은 교실에 도착하고 한참 뒤였어요."],
+["하린","목 통증","어제 축제 사회 연습을 할 때 목이 잠겼어요. 오늘은 짧게 말해도 목 안이 따갑고 물을 마실 때도 불편해요.","오늘 말을 많이 해야 하는 일이 있었어?","방송 대본을 읽어 봤는데 중간에 몇 번이나 쉬었어요. 지금은 친구가 대신 읽고 있어요.","지난 학기 합창 연습 뒤 목이 쉰 적 있음.","그때는 목소리만 달라졌는데 이번엔 말을 안 해도 따끔거려요."],
+["도윤","어지러움","의자에서 일어날 때 주변이 빙 도는 것처럼 느껴졌어요. 옆에 있던 친구 손을 잡고 다시 앉았어요. 지금도 혼자 걸어가긴 불안해요.","그때 곁에 누가 있었니?","같이 안내문을 접던 친구요. 이동할 때는 선생님이 같이 와 주셨어요.","이전 방문 기록 없음.","보건실에 온 건 처음이에요. 전에 비슷한 느낌이 있었는지는 잘 기억나지 않아요."],
+["민서","무릎 통증","어제 체육 시간에 달리다 방향을 바꿀 때 오른쪽 무릎이 불편했어요. 오늘 계단을 내려가는데 무릎을 굽힐 때마다 아팠어요.","어떤 동작이 제일 힘들었어?","낮은 상자에 물건을 넣으려고 앉았다가 다시 일어나는 게 힘들었어요.","두 달 전 왼쪽 무릎을 부딪쳐 방문.","기록에 있는 건 왼쪽이고 이번에는 오른쪽이에요."],
+["준호","복통","아까부터 배꼽 주변이 묵직했어요. 간식 먹으러 가려다가 속도 울렁거려서 친구들만 먼저 보냈어요. 집에 연락해 주실 수 있어요?","처음 불편했던 때와 지금은 어떻게 달라?","처음에는 배만 묵직했는데 지금은 음식 냄새를 맡아도 속이 불편해요.","지난달 멀미로 상담. 복통 관련 기록 없음.","그날은 버스에서 내린 직후였어요. 오늘은 교실에 있을 때부터 그랬어요."],
+["유진","손목 통증","어제 축제 장식용 종이를 오리다가 오른쪽 손목이 뻐근했어요. 오늘은 글씨를 조금만 써도 손목이 아파서 펜을 놓고 있었어요.","손목 때문에 못 한 일이 있어?","참가자 이름을 적는 일을 친구랑 바꿨어요. 저는 옆에서 순서만 불러 줬어요.","지난 학기 오른쪽 손목 통증으로 방문.","전에는 운동하고 나서 아팠는데 오늘은 글씨를 쓰다가 불편했어요."],
+["시우","눈 불편감","아침부터 한쪽 눈이 자꾸 따끔거렸어요. 칠판을 보려는데 눈물이 나서 몇 번이나 눈을 감고 있었어요.","어느 쪽이 불편했는지 기억나?","왼쪽이요. 양쪽 다 피곤한 것 같기도 한데 계속 눈물이 나는 건 왼쪽이에요.","지난봄 양쪽 눈이 가려워 방문.","저번엔 가려웠고 이번에는 눈에 뭐가 걸린 느낌이 들어요."],
+["채원","허리 통증","어제 교실 정리를 마치고 집에 가는데 허리가 뻐근했어요. 오늘은 앉아 있다가 일어나면 허리 아래쪽이 당겨서 자꾸 자세를 바꾸게 돼요.","어떤 일을 할 때 불편했어?","바닥에 놓인 포스터를 집으려고 몸을 숙일 때 특히 불편했어요. 결국 다른 친구가 집어 줬어요.","이전 방문 기록 없음.","보건실에 온 적은 없지만 오래 앉아 있을 때 뻐근했던 적은 있어요."],
+["태민","두통","어제 축제 준비를 마치고 집에 갔을 때부터 머리가 무거웠어요. 오늘은 양옆이 조이는 느낌이 들어서 친구들이 하는 말에 집중하기 어려웠어요.","그때 하던 일을 계속할 수 있었니?","안내 방송 순서를 확인하다가 같은 줄을 계속 읽고 있더라고요. 친구에게 잠깐 맡겼어요.","2주 전 두통으로 방문. 담임과 상담.","전에는 한쪽이 아팠는데 이번에는 양옆이 조이는 느낌이에요."]
+];
+// 회차마다 첫 도움 요청 시점, 장소, 접수증 도장이 달라진다.
+const times=["개막 방송 직전","개막 방송 직후"], places=["도서관","체육관","미술실"],marks=["달","별"];
+const witness=["책 반납함 옆에서 사서 선생님께 얘기했어요. 선생님이 보건실에 연락해 주셨어요.","농구대 옆에서 체육 선생님께 말했어요. 선생님이 보건실에 연락해 주셨어요.","물감 묻은 붓을 씻는 곳에서 미술 선생님께 말씀드렸어요. 거기서 보건실에 연락해 주셨어요."];
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let students,targets,heard,asked,records,selected,finished,player,dest,near,keys=new Set();
+const name=i=>students[i].c[0], clue=s=>[times[s.t],places[s.p],marks[s.m]+" 도장"].join(" · ");
+function start(){
+ const profiles=shuffle(cases), combos=[];
+ // 방송 전후 각 여섯 조합에서 하나씩 제외. 승인서마다 한 단서만 다른 후보를 남긴다.
+ for(let t=0;t<2;t++){
+   const pool=shuffle([0,1,2,3,4,5]).slice(0,5);
+   for(const n of pool)combos.push({t,p:n>>1,m:n%2});
+ }
+ students=shuffle(combos).map((s,i)=>({...s,c:profiles[i],x:64+i%5*88,y:i<5?92:230}));
+ targets=[0,1].map(t=>shuffle(students.map((s,i)=>i).filter(i=>{
+   const s=students[i];return s.t===t&&["t","p","m"].every(k=>students.some(o=>o[k]!==s[k]&&["t","p","m"].every(a=>a===k||o[a]===s[a])))
+ }))[0]);
+ heard=new Set();asked=students.map(()=>new Set());records=new Set();selected=new Set();finished=false;
+ player={x:240,y:161,dir:1};dest=null;near=-1;keys.clear();
+ $("memo").innerHTML="<b>인계 메모</b>　축제 중 조퇴 승인서 두 장에서 이름이 지워졌다. 10명의 이야기를 듣고 주인을 찾자. 단서는 모두 만난 뒤 공개된다.";
+ $("final").textContent="최종 선택";if(box.open)box.close();update();
+}
+function update(){
+ $("count").textContent=heard.size+" / 10";
+ $("progress").value=heard.size;
+ $("list").innerHTML=students.map((s,i)=>'<button class="'+(heard.has(i)?"seen":"")+'" data-i="'+i+'"><i>'+(heard.has(i)?"✓":i+1)+'</i>'+s.c[0]+'<span>'+s.c[1]+'</span></button>').join("");
+ $("final").disabled=heard.size!==10;
+ if(heard.size===10)$("memo").innerHTML="<b>이름이 지워진 승인서</b><br>"+targets.map(i=>clue(students[i])).join("<br>");
+}
+function popup(title,html){
+ keys.clear();dest=null;$("title").textContent=title;body.innerHTML=html;
+ if(!box.open)box.showModal();box.scrollTop=0;
+}
+function button(label,fn,cls=""){
+ const b=document.createElement("button");b.textContent=label;b.className=cls;b.onclick=fn;return b;
+}
+// 선택한 질문만 기록장에 남긴다.
+function qa(i){
+ const s=students[i],c=s.c;
+ const before=["방송이 곧 시작된다는 안내가 나올 때였어요. 말씀드리고 나니 개막 음악이 들렸어요.","선생님이 제 얘기를 듣다가 잠깐 멈추셨어요. 그때 막 개막 방송이 시작됐거든요.","개막 방송을 기다리던 중이었어요. 도움을 요청하고 바로 첫 멘트가 나왔어요."];
+ const after=["사회자가 개막을 선언하고 방송을 마치자마자 얘기했어요.","개막 방송이 끝날 때까지 기다렸다가 마지막 음악이 끊기자마자 말씀드렸어요.","스피커에서 개막 방송의 마지막 인사가 끝나고 바로 선생님을 찾았어요."];
+ return [[c[3],c[4]],["처음 선생님께 도움을 요청한 때가 언제야?",(s.t?after:before)[i%3]],["어디서 누구에게 처음 이야기했어?",witness[s.p]],["지난번과 비교하면 어때?",c[6]]];
+}
+function talk(i){
+ const s=students[i],c=s.c;
+ heard.add(i);update();
+ popup((i+1)+"번 "+c[0]+" · "+c[1],'<small>학생의 이야기</small><blockquote>'+c[2]+'</blockquote><b>보건교사의 질문</b><div class="stack" id="qs"></div><p id="reply" class="answer" aria-live="polite"></p><div id="record"></div>');
+ qa(i).forEach(([q,a],j)=>{
+   const b=button((asked[i].has(j)?"✓ ":"")+q,()=>{asked[i].add(j);b.textContent="✓ "+q;$("reply").textContent="“"+a+"”";});
+   if(j===3&&!records.has(i)){b.disabled=true;b.textContent="기록 확인 후 비교 질문 열림"}
+   $("qs").append(b);
+ });
+ if(records.has(i))$("record").innerHTML='<div class="notice"><b>가상 보건 기록</b><p>'+c[5]+'</p>오늘 접수증 · '+marks[s.m]+' 도장</div>';
+ else body.append(button("보건 기록 열기",()=>{records.add(i);talk(i);$("record").scrollIntoView({block:"nearest"})}));
+ body.append(button("대화 마치기",()=>box.close(),"primary"));
+}
+function notebook(){
+ popup("추리 기록장 · "+heard.size+"/10",'<p class="muted">학생 이름을 눌러 답변을 다시 읽어 보세요. 아직 확인하지 않은 단서는 ?로 표시돼요.</p>');
+ if(heard.size===10)body.insertAdjacentHTML("beforeend",'<div class="notice">'+$("memo").innerHTML+'</div>');
+ students.forEach((s,i)=>{
+  if(!heard.has(i))return;
+  const d=document.createElement("details");
+  d.innerHTML="<summary>"+name(i)+" · "+s.c[1]+"<br><small>"+[asked[i].has(1)?times[s.t]:"시점 ?",asked[i].has(2)?places[s.p]:"장소 ?",records.has(i)?marks[s.m]+" 도장":"도장 ?"].join(" · ")+"</small></summary><p>"+s.c[2]+"</p>"+[...asked[i]].map(j=>"<p><b>"+qa(i)[j][0]+"</b><br>"+qa(i)[j][1]+"</p>").join("")+(records.has(i)?"<p>방문 이력 · "+s.c[5]+"</p>":"");
+  d.append(button("다시 대화",()=>{box.close();go(i)}));body.append(d);
+ });
+ if(!heard.size)body.append("아직 들은 이야기가 없어요.");
+ if(heard.size===10)body.append(button("최종 선택으로",choose,"primary wide"));
+}
+// 열 명을 다 만나기 전에는 최종 선택을 막는다.
+function choose(){
+ if(heard.size!==10)return;
+ if(finished)return ending();
+ popup("승인서의 주인 두 명을 선택하세요",'<div class="notice">'+$("memo").innerHTML+'</div><p class="muted">첫 도움 요청 시점과 장소, 접수증 도장을 모두 대조하세요.</p><div id="pick" class="pick"></div>');
+ students.forEach((s,i)=>{
+  const b=button(name(i)+" · "+s.c[1],()=>{
+    if(selected.has(i))selected.delete(i);else if(selected.size<2)selected.add(i);choose()
+  },selected.has(i)?"chosen":"");
+  b.setAttribute("aria-pressed",selected.has(i));b.disabled=selected.size===2&&!selected.has(i);$("pick").append(b);
+ });
+ const submit=button("결정 확정 ("+selected.size+"/2)",ending,"primary");
+ submit.disabled=selected.size!==2;
+ const row=document.createElement("div");row.className="row";row.append(button("기록장",notebook),submit);body.append(row);
+}
+function ending(){
+ if(selected.size!==2)return;
+ finished=true;$("final").textContent="결과 보기";
+ const n=targets.filter(i=>selected.has(i)).length;
+ popup(["다시 살펴볼 사건","한 장의 주인을 찾았어요","두 장 모두 찾았어요!"][n]+" · "+n+"/2",'<p>내 선택　'+[...selected].map(name).join(", ")+'</p><b>승인서와 일치하는 학생</b>'+targets.map(i=>'<div class="notice"><b>'+name(i)+'</b>　'+clue(students[i])+'<p>'+qa(i)[1][1]+' '+qa(i)[2][1]+'</p></div>').join("")+[...selected].filter(i=>!targets.includes(i)).map(i=>'<p>'+name(i)+'의 기록은 '+clue(students[i])+'이므로 세 단서가 모두 맞는 승인서가 없어요.</p>').join("")+'<p>게임에서는 확인된 조퇴 기록을 찾았어요. 승인서가 없다고 아프지 않다는 뜻은 아니에요.</p>');
+ body.append(button("새 사건 시작",start,"primary wide"));
+}
+$("help").onclick=()=>popup("축제의 마지막 종","<p>보건교사가 확인한 조퇴 승인서 두 장에 이름이 빠졌어요. 10명의 학생을 만나 기록을 복원해 보세요.</p><p>① 학생이나 명단을 누르거나, 방향키로 다가가 E를 누르세요.</p><p>② 선생님께 처음 도움을 요청한 시점과 장소를 묻고 보건 기록에서 도장을 확인하세요. 증상이 시작된 시간과 다를 수 있어요.</p><p>③ Q로 기록을 모아 보고, 열 명을 모두 만난 뒤 인계 메모와 세 단서가 일치하는 두 명을 고르세요. 결정 전까지 다시 질문할 수 있어요.</p>");
+$("close").onclick=()=>box.close();$("notes").onclick=notebook;$("final").onclick=choose;
+$("talk").onclick=()=>{if(near>=0)talk(near)};
+function go(i){dest=i;keys.clear()}
+$("list").onclick=e=>{const b=e.target.closest("button");if(b)go(Number(b.dataset.i))};
+canvas.onclick=e=>{
+ const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*480/r.width,y=(e.clientY-r.top)*266/r.height;
+ const i=students.findIndex(s=>Math.abs(s.x-x)<39&&y>s.y-60&&y<s.y+17);
+ if(i>=0)go(i);
+};
+window.addEventListener("keydown",e=>{
+ if(box.open||e.ctrlKey||e.altKey||e.metaKey)return;
+ const k=e.key.toLowerCase();
+ if(["arrowleft","arrowright","arrowup","arrowdown","w","a","s","d"].includes(k)){e.preventDefault();keys.add(k);dest=null}
+ if(!e.repeat&&k==="e"&&near>=0)talk(near);
+ if(!e.repeat&&k==="q")notebook();
+});
+window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
+window.onblur=()=>keys.clear();
+// 보건실과 캐릭터를 작은 픽셀 단위로 그린다.
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+function text(str,x,y,c,size=10){
+ ctx.fillStyle=c;ctx.font="bold "+size+"px system-ui";ctx.textAlign="center";ctx.fillText(str,Math.round(x),Math.round(y));
+}
+function cross(x,y){rect(x-6,y-2,12,4,"#198573");rect(x-2,y-6,4,12,"#198573")}
+function plant(x,y){
+ rect(x-8,y-13,16,14,"#ae694f");rect(x-10,y-15,20,5,"#ef9b6d");
+ for(let i=-1;i<=1;i++){rect(x+i*7-4,y-30+Math.abs(i)*6,9,12,"#30735c");rect(x+i*8-3,y-32+Math.abs(i)*6,6,8,"#66af6a")}
+}
+function room(){
+ rect(0,0,480,266,"#c5dcd1");
+ for(let y=55;y<266;y+=22)for(let x=0;x<480;x+=24)rect(x,y,23,21,((x/24+(y-55)/22)%2)?"#e7e3cf":"#eee9d7");
+ rect(0,47,480,8,"#538a82");rect(0,55,480,4,"#9eaca1");
+ for(const x of [20,112,294,386]){
+  rect(x,3,73,39,"#527e81");rect(x+2,5,69,34,"#c8ebf6");rect(x+2,25,69,14,"#93c6a2");
+  for(let j=0;j<6;j++)rect(x+2+j*11,23-j%3*3,12,9,"#b1d6a2");
+  rect(x+35,4,3,37,"#f9f6e4");rect(x,17,72,2,"#fffde9");rect(x-2,40,77,4,"#f6f5e8");
+  for(const dx of [0,62]){rect(x+dx,1,11,37,"#76b6b1");rect(x+dx+3,1,4,38,"#9ed5cb")}
+ }
+ rect(199,7,82,32,"#578781");rect(201,9,78,28,"#fff8de");cross(215,23);text("보건실",250,28,"#1c5553",13);
+ rect(0,125,480,70,"#93b4a8");rect(0,127,480,66,"#cfe0ce");
+ for(let x=0;x<480;x+=16){rect(x,131,9,2,"#f9f6e8");rect(x,187,9,2,"#f9f6e8")}
+ for(const x of [4,449]){
+  rect(x,62,27,54,"#758c85");rect(x+1,60,25,53,"#fff9e9");rect(x+3,63,21,10,"#dbe6e2");
+  rect(x+2,77,23,33,"#8accce");rect(x+2,77,23,5,"#cbf1e9");rect(x+18,84,3,24,"#70b9bc");
+  plant(x+13,232);
+ }
+ for(const s of students){
+  let {x,y}=s;rect(x-24,y-5,48,10,"#b7b4a1");
+  rect(x-23,y-21,46,22,"#486e70");rect(x-21,y-19,42,12,"#69aca1");rect(x-23,y-8,46,6,"#85c0ae");
+  rect(x-20,y-2,4,6,"#486e70");rect(x+16,y-2,4,6,"#486e70")
+ }
+ rect(0,250,480,16,"#446768");rect(0,249,480,4,"#85a799");
+ rect(207,250,66,16,"#b98150");rect(209,253,62,13,"#eac28b");rect(238,252,3,14,"#b98150")
+}
+function sprite(x,y,i,walk){
+ const me=i<0, n=me?0:i;
+ const hair=me?"#233644":["#483536","#303748","#693e30","#242835","#342632"][n%5];
+ const shirt=me?"#feffff":["#6778b0","#efa360","#479a8b","#9880b6","#618bb2"][n%5];
+ const skin=["#ffdab4","#e7b188","#f3c79e"][n%3];
+ ctx.save();ctx.translate(Math.round(x),Math.round(y));
+ rect(-10,-2,20,4,"#213d4740");
+ for(const side of [-1,1]){
+ const dx=side===-1?-7:2,step=walk?(side*walk):0;
+ rect(dx,-9+step,5,9,"#354655");rect(dx-1,-3+step,7,4,"#1c2e3b")}
+ if(walk)ctx.translate(0,-1);
+ if(n%3===2)rect(-11,-30,22,18,hair);
+ rect(-8,-17,16,11,shirt);rect(-10,-16,3,9,shirt);rect(7,-16,3,9,shirt);
+ rect(-10,-9,3,4,skin);rect(7,-9,3,4,skin);rect(-3,-17,6,5,"#fff6df");rect(-1,-14,2,6,me?"#137e69":"#44435f");
+ rect(-10,-32,20,14,hair);rect(-7,-35,14,5,hair);
+ rect(-8,-27,16,10,skin);rect(-6,-18,12,3,skin);rect(-9,-30,18,5,hair);rect(-9,-26,4,4,hair);rect(6,-26,3,4,hair);
+ if(n%2)rect(-5,-26,6,3,hair);else rect(1,-26,4,3,hair);
+ const dir=me?player.dir:0;
+ rect(-5+dir,-23,2,3,"#2d3239");rect(3+dir,-23,2,3,"#2d3239");rect(-1+dir,-18,3,1,"#ac5e50");
+ if(!me&&n%4===1)for(const a of [-8,1]){ctx.strokeStyle="#343747";ctx.strokeRect(a+.5,-24.5,6,5)}
+ if(me){rect(-10,-37,20,7,"#ffffff");rect(-2,-35,4,2,"#0e736e");rect(-1,-36,2,4,"#0e736e");
+ text("▼",0,-41,"#d46036",10)}
+ ctx.restore()
+}
+let prev=0;
+// 화면 주사율과 관계없이 같은 속도로 이동한다.
+function frame(ms){
+ const speed=Math.min(5,(ms-prev)*.13);prev=ms;
+ const key=(a,b)=>Number(keys.has(a)||keys.has(b));
+ let dx=0,dy=0,arrive=-1;
+ if(!box.open){
+ if(dest!==null){
+  const s=students[dest],tx=s.x,ty=s.y<150?119:204;
+  dx=tx-player.x;dy=ty-player.y;
+  if(Math.hypot(dx,dy)<=speed){player.x=tx;player.y=ty;arrive=dest;dest=null;dx=dy=0}
+ }else{dx=key("d","arrowright")-key("a","arrowleft");dy=key("s","arrowdown")-key("w","arrowup")}
+ const len=Math.hypot(dx,dy)||1;
+ player.x=Math.min(456,Math.max(24,player.x+dx/len*speed));
+ player.y=Math.min(204,Math.max(118,player.y+dy/len*speed));
+ if(dx)player.dir=Math.sign(dx);
+ }
+ near=students.findIndex(s=>Math.hypot(s.x-player.x,s.y-player.y)<44);
+ if(arrive>=0)talk(arrive);
+ room();
+ students.forEach((s,i)=>{
+  sprite(s.x,s.y,i,0);
+  const x=s.x,y=s.y<150?57:240;
+  rect(x-22,y-9,44,15,near===i?"#ffce73":heard.has(i)?"#197064":"#294451");
+  text((heard.has(i)?"✓ ":"")+name(i),x,y+2,near===i?"#183643":"white")
+ });
+ sprite(player.x,player.y,-1,dx||dy?(Math.floor(ms/130)%2?2:-2):0);
+ const hint=dest!==null?name(dest)+"에게 이동 중…":near>=0?"E  ·  "+name(near)+"에게 질문하기":heard.size===10?"승인서가 도착했어요. 추리 기록장을 확인하세요.":"학생에게 다가가거나 학생을 클릭하세요.";
+ if($("hint").textContent!==hint)$("hint").textContent=hint;
+ $("talk").disabled=near<0;
+ requestAnimationFrame(frame)
+}
+start();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
