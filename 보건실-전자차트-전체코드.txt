@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>온결고등학교 · 보건실 전자차트 실습</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#183348;background:#f2f6f9;font:15px/1.55 system-ui,"Malgun Gothic",sans-serif;word-break:keep-all}
+[hidden]{display:none!important}header{background:#122f49;color:white}main,.bar{width:min(1120px,94%);margin:auto}
+.row,.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.bar,.between{justify-content:space-between}
+.bar{padding:16px 0}h1,h2,h3,p,dd,dl{margin:0}h1{font-size:19px}h2{font-size:18px}h3{font-size:15px}
+.logo{background:#48d4bf;color:#133847;font:bold 25px/32px monospace;text-align:center;width:32px;border-radius:9px}
+button,input,select,textarea{font:inherit;color:inherit;border-radius:8px;border:1px solid #cddae3;background:white;padding:9px 12px;max-width:100%;min-width:0}
+button{cursor:pointer;font-weight:650}button:hover{filter:brightness(.94)}:focus-visible{outline:3px solid #60b7ff}
+nav{display:flex;gap:4px}nav button{background:transparent;color:#d3e3ef;border:0;font-size:14px}
+nav button[aria-pressed=true]{background:white;color:#14344a}
+.primary{background:#086c67;color:white;border-color:#086c67}small,.sub,footer{color:#537083;font-size:13px}
+.banner{padding:14px 2px;font-size:13px;color:#4c657a}.badge{font-weight:700;border-radius:6px;padding:4px 9px;color:#086459;background:#d9f5ed;font-size:13px}
+section,.box{background:white;border:1px solid #d8e3eb;border-radius:14px;padding:20px;min-width:0}
+.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;margin-top:16px}.stack{display:grid;gap:16px;align-content:start;min-width:0}
+#lookup input{width:122px;letter-spacing:1px;font-weight:bold}.sample{font-size:13px;padding:5px 8px;color:#255478}
+#student{font-size:25px}#lesson{background:#edf6ff;padding:14px;border-radius:9px;margin:14px 0;color:#184c7a}
+#lesson strong{font-size:19px}dl{display:grid;grid-template-columns:112px 1fr}dt,dd{padding:9px 3px;border-bottom:1px solid #edf1f4}dt{color:#567084}.alert{color:#a74410;font-weight:bold}
+label{display:block;font-weight:600;font-size:14px}form input,textarea,select{font-weight:400}
+#visit label{margin-top:14px}#visit select,#visit textarea,#visit input,#visit button{width:100%;display:block;margin-top:5px}#visit button{margin-top:16px}
+textarea{resize:vertical}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.entry,details{padding:13px 0;border-bottom:1px solid #e1eaf0;overflow-wrap:anywhere}summary{cursor:pointer}details p{margin-top:8px;white-space:pre-wrap}
+#status:not(:empty){margin-top:12px;background:#eaf7f4;padding:10px;border-radius:8px;color:#075e56}
+#status.error{background:#fff0eb;color:#9b3611}footer{padding:18px 0 30px;text-align:center}
+#teacher select{margin:12px 0;width:100%}#teacher{max-width:760px;margin:auto}
+@media(max-width:780px){.grid{grid-template-columns:1fr}section,.box{padding:14px}.bar{justify-content:center}#lookup{gap:6px}#lookup input{width:94px}button,input,select,textarea{padding:8px}dl{grid-template-columns:96px 1fr}.banner{font-size:12px}}
+</style>
+</head>
+<body>
+<header><div class="bar"><div class="row"><span class="logo">+</span><h1>온결고등학교 전자차트</h1></div>
+<nav><button id="nTab" aria-pressed="true">보건교사</button><button id="tTab" aria-pressed="false">교과 교사 알림</button></nav></div></header>
+<main>
+<div class="row banner"><span class="badge">가상 실습</span>실제 개인정보는 입력하지 마세요. 새로고침하면 입력한 내용이 지워집니다.</div>
+<div id="nurse">
+<section>
+<div class="row between">
+<form class="row" id="lookup"><label for="number">학번</label><input id="number" value="20312" maxlength="5" inputmode="numeric" autocomplete="off" required><button class="primary">학생 조회</button></form>
+<div class="row"><label for="time">방문 시각</label><input id="time" type="datetime-local" value="2026-12-16T10:50" min="2000-01-01T00:00" max="2099-12-31T23:59"><button class="sample" id="now">현재 시각</button></div>
+</div>
+<div class="row" style="margin-top:12px"><small>같은 반 비교</small><button class="sample" id="first">20312 김민준</button><button class="sample" id="second">20302 이서연</button><small>1~3학년 · 1~8반 · 01~26번</small></div>
+<div id="status" role="status"></div>
+</section>
+<div class="grid" id="chart">
+<div class="stack">
+<section>
+<div class="row between"><h2 id="student"></h2><span id="classroom" class="sub"></span></div>
+<div id="lesson" aria-live="polite"></div>
+<h3>등록된 건강 정보</h3><dl id="medical"></dl>
+</section>
+<section><div class="row between"><h2>방문 이력</h2><small id="count"></small></div><div id="history"></div></section>
+</div>
+<section>
+<div class="row between"><h2>방문 기록 작성</h2><span class="badge" id="who"></span></div>
+<form id="visit">
+<div class="pair">
+<label>방문 사유<select id="reason" required><option value="">선택하세요</option><option>두통</option><option>복통</option><option>어지러움</option><option>찰과상</option><option>발열</option><option>기타</option></select></label>
+<label>체온 (℃)<input type="number" id="temp" step="0.1" min="0" max="99" placeholder="미측정"></label>
+</div>
+<label>학생이 말한 증상<textarea id="symptoms" rows="3" maxlength="500" placeholder="예) 2교시가 끝나고 배가 아프기 시작했다고 함"></textarea></label>
+<label>처치 및 투약 기록<textarea id="care" rows="2" maxlength="500" placeholder="실습용 처치 내용을 작성하세요."></textarea></label>
+<label>현재 상태<select id="state"><option>교내 확인 중</option><option>수업 복귀</option></select></label>
+<button class="primary" id="save">방문 기록 저장</button>
+</form>
+<p class="sub" id="recipient" style="margin-top:12px"></p>
+</section></div></div>
+<section id="teacher" hidden>
+<h2>담당 수업별 알림함</h2>
+<p class="sub">교과 교사에게 보이는 항목을 확인하는 시연 화면입니다.</p>
+<label for="inbox" style="margin-top:14px">수업 선택</label><select id="inbox"></select>
+<div id="messages"></div>
+</section>
+<footer>개인별 시간표 연동 실습 · 학교 서버 연결, 실제 전송, 로그인 기능은 없습니다.</footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+// 가상 수업 시간과 분반. 실제 학교 시간표를 사용하지 않는다.
+const periods=[[520,570],[580,630],[640,690],[700,750],[810,860],[870,920],[930,980]];
+const courses=[
+ ['국어','국어실','안'],['수학','수학실','문'],['영어','영어실','윤'],['체육','체육관','한'],
+ ['기하','수학실 2','정'],['영어 독해와 작문','어학실','박'],['물리학','물리실','최'],['생명과학','생명과학실','김'],
+ ['화학','화학실','강'],['사회와 문화','사회실','오'],['미술','미술실','배'],['정보','컴퓨터실','권']
+];
+const health=[
+ ['천식','땅콩','등록 정보 없음','운동 중 호흡 불편을 호소한 이력'],
+ ['알레르기 비염','꽃가루','확인 전','봄철 코막힘을 자주 호소함'],
+ ['등록 정보 없음','확인 전','등록 정보 없음','가끔 두통을 호소함'],
+ ['등록 정보 없음','등록 정보 없음','확인 전','확인 전']
+];
+function student(id){
+ if(!/^[1-3]0[1-8](0[1-9]|1[0-9]|2[0-6])$/.test(id))return null;
+ const g=+id[0],c=+id[2],n=+id.slice(3),i=((g-1)*8+c-1)*26+n-1;
+ const name=({'20312':'김민준','20302':'이서연'})[id]||
+ '김이박최정강한오윤송신홍'[i%12]+['지','은','예','시','하','도','수','현'][Math.floor(i/12)%8]+'윤빈원아호준린'[Math.floor(i/96)];
+ return {id,g,c,n,name,info:health[id==='20312'?0:id==='20302'?1:i%4]};
+}
+function lesson(s,value){
+ const date=new Date(value+'Z'),day=date.getUTCDay(),minute=date.getUTCHours()*60+date.getUTCMinutes();
+ if(!value||!Number.isFinite(+date))return {text:'시각을 선택하세요'};
+ const stamp='일월화수목금토'[day]+'요일 '+value.slice(11,16);
+ const p=periods.findIndex(([a,b])=>minute>=a&&minute<b);
+ if(day===0||day===6||p<0)return {text:stamp+' · '+(day===0||day===6?'주말':minute>=750&&minute<810?'점심시간':minute<520||minute>=980?'수업 전후':'쉬는 시간')};
+ let k=[0,1,2,3,10,11,0][(day+p+s.c+s.g)%7];
+ // 2·3교시는 개인별 선택 과목
+ if(p===1)k=4+(Math.floor(s.n/2)+day)%2;
+ if(p===2)k=6+(s.n+day)%4;
+ const [subject,place,surname]=courses[k];
+ const group=p===1||p===2?s.g+'학년 선택반':s.g+'학년 '+s.c+'반';
+ const teacher=surname+'○○ 선생님',title=group+' · '+subject+' · '+teacher;
+ return {text:stamp+' · '+(p+1)+'교시 '+subject,place,teacher,title,key:value.slice(0,10)+' / '+(p+1)+'교시 / '+title};
+}
+const visits=[],alerts=[],drafts=new Map(),fields=['reason','temp','symptoms','care','state'];
+let current=null,slot;
+function status(text,error=false){$('status').textContent=text;$('status').className=error?'error':''}
+function updateTime(){
+ if(!current)return;
+ slot=lesson(current,$('time').value);
+ $('lesson').innerHTML='<small>방문 당시 시간표</small><br><strong>'+slot.text+'</strong><br>'+(slot.key?slot.place+' · '+slot.teacher:'배정된 수업 없음');
+ $('recipient').textContent=slot.key?'저장하면 '+slot.teacher+'의 모의 알림함에 학번, 이름, 시각, 상태만 표시됩니다.':'수업 시간이 아니어서 교과 알림은 생성되지 않습니다.';
+}
+function historyList(){
+ const list=visits.filter(v=>v.id===current.id).slice().reverse();
+ $('history').replaceChildren();$('count').textContent=list.length+'건';
+ if(!list.length)$('history').textContent='아직 저장한 방문 기록이 없어요.';
+ for(const v of list){
+ const d=document.createElement('details'),summary=document.createElement('summary'),p=document.createElement('p');
+ summary.textContent=v.time.replace('T',' ')+' · '+v.reason+' · '+v.state;
+ p.textContent=[v.course,'체온　'+(v.temp?v.temp+'℃':'미측정'),'증상　'+(v.symptoms||'미기록'),'처치　'+(v.care||'미기록')].join('\n');
+ d.append(summary,p);$('history').append(d)
+ }
+}
+function search(id){
+ if(current)drafts.set(current.id,fields.map(k=>$(k).value));
+ current=student(id);$('chart').hidden=!current;
+ if(!current){status('학번을 다시 확인하세요. 예를 들어 2학년 3반 2번은 20302입니다.',true);return}
+ $('number').value=id;status('');
+ const {g,c,n,name,info}=current;
+ $('student').textContent=name;$('who').textContent=id+' '+name;
+ $('classroom').textContent=g+'학년 '+c+'반 '+n+'번';
+ $('medical').innerHTML=['기저질환','알레르기','평소 복용약','참고 사항'].map((k,i)=>'<dt>'+k+'</dt><dd class="'+(i<2&&info[i]!=='등록 정보 없음'?'alert':'')+'">'+info[i]+'</dd>').join('');
+ $('visit').reset();if(drafts.has(id))fields.forEach((k,i)=>$(k).value=drafts.get(id)[i]);
+ updateTime();historyList()
+}
+$('lookup').onsubmit=e=>{e.preventDefault();search($('number').value.trim())};
+$('first').onclick=()=>search('20312');$('second').onclick=()=>search('20302');
+$('time').oninput=()=>{status('');updateTime()};
+$('now').onclick=()=>{
+ const now=new Date(Date.now()+9*3600000);$('time').value=now.toISOString().slice(0,16);$('time').oninput()
+};
+$('visit').onsubmit=e=>{
+ e.preventDefault();
+ if(!current||current.id!==$('number').value.trim())return status('입력한 학번으로 학생 조회를 먼저 해 주세요.',true);
+ if(!$('time').value||!$('time').checkValidity())return status('방문 날짜와 시각을 확인해 주세요.',true);
+ updateTime();
+ const v={id:current.id,time:$('time').value,course:slot.text,...Object.fromEntries(fields.map(k=>[k,$(k).value]))};
+ visits.push(v);
+ // 교과 화면에는 방문 사유와 건강 정보가 포함되지 않는 별도 객체만 전달한다.
+ if(slot.key)alerts.push({key:slot.key,id:v.id,name:current.name,time:v.time,state:v.state});
+ $('visit').reset();drafts.delete(v.id);historyList();
+ status(current.name+' 학생 기록을 저장했어요. '+(slot.key?'교과 교사 알림 탭에서 확인하세요.':'수업 외 시간이라 알림은 만들지 않았어요.'))
+};
+function messages(){
+ const list=alerts.filter(a=>a.key===$('inbox').value).reverse();$('messages').replaceChildren();
+ if(!list.length)$('messages').textContent='표시할 알림이 없습니다.';
+ list.forEach(a=>{const p=document.createElement('p');p.className='entry';p.textContent=a.time.replace('T',' ')+'　'+a.id+' '+a.name+' · '+a.state;$('messages').append(p)})
+}
+function tabs(teacher){
+ $('teacher').hidden=!teacher;$('nurse').hidden=teacher;
+ $('nTab').setAttribute('aria-pressed',String(!teacher));$('tTab').setAttribute('aria-pressed',String(teacher));
+ if(teacher){
+ const choices=[...new Set(alerts.map(a=>a.key).reverse())];
+ $('inbox').replaceChildren();$('inbox').disabled=!choices.length;
+ for(const key of choices.length?choices:['아직 생성된 알림이 없어요'])$('inbox').add(new Option(key,key));
+ messages()
+ }
+}
+$('inbox').onchange=messages;$('nTab').onclick=()=>tabs(false);$('tTab').onclick=()=>tabs(true);
+search('20312');
+</script>
+</body></html>
